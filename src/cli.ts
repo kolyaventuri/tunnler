@@ -5,6 +5,8 @@ import {asyncExitHook} from 'exit-hook';
 import {initCredentials} from './utils/init-credentials.js';
 import * as Tunnel from './index.js';
 
+const CLI_EXIT_HOOK_WAIT_MS = 15_000;
+
 // Get the command and remaining arguments
 const args = process.argv.slice(2);
 const command = args[0];
@@ -112,8 +114,7 @@ if (command === 'init') {
 
 	zone ??= await prompt('Enter your default zone (optional): ');
 
-	// Initialize tunnler
-	let file: string | undefined;
+	let file: string;
 	try {
 		file = await initCredentials({
 			apiKey: apiKey.trim(),
@@ -123,6 +124,8 @@ if (command === 'init') {
 	} catch (error) {
 		console.log('❌ Failed to initialize tunnler');
 		console.error(error);
+		// eslint-disable-next-line unicorn/no-process-exit
+		process.exit(1);
 	} finally {
 		rl.close();
 	}
@@ -204,6 +207,6 @@ const tunnel = await Tunnel.createTunnel({
 
 asyncExitHook(async () => {
 	await tunnel?.close();
-}, {wait: 5000});
+}, {wait: CLI_EXIT_HOOK_WAIT_MS});
 
 await tunnel.connect();

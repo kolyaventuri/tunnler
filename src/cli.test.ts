@@ -14,7 +14,12 @@ const mocks = vi.hoisted(() => ({
 	asyncExitHook: vi.fn(),
 	close: vi.fn(),
 	connect: vi.fn(),
+	consoleError: vi.fn(),
+	consoleLog: vi.fn(),
 	createInterface: vi.fn(),
+	initCredentials: vi.fn(),
+	processExit: vi.fn(),
+	readlineClose: vi.fn(),
 	createTunnel: vi.fn(),
 }));
 
@@ -30,6 +35,10 @@ vi.mock('./index.js', () => ({
 	createTunnel: mocks.createTunnel,
 }));
 
+vi.mock('./utils/init-credentials.js', () => ({
+	initCredentials: mocks.initCredentials,
+}));
+
 beforeEach(() => {
 	vi.resetModules();
 	vi.clearAllMocks();
@@ -38,17 +47,26 @@ beforeEach(() => {
 	mocks.close.mockResolvedValue(undefined);
 	mocks.connect.mockResolvedValue(undefined);
 	mocks.createInterface.mockReturnValue({
-		close: vi.fn(),
+		close: mocks.readlineClose,
 		question: vi.fn(),
 	});
 	mocks.createTunnel.mockResolvedValue({
 		close: mocks.close,
 		connect: mocks.connect,
 	});
+	mocks.initCredentials.mockResolvedValue('/Users/test/.tunnler/credentials.json');
+
+	vi.spyOn(console, 'log').mockImplementation(mocks.consoleLog);
+	vi.spyOn(console, 'error').mockImplementation(mocks.consoleError);
+	vi.spyOn(process, 'exit').mockImplementation(code => {
+		mocks.processExit(code);
+		throw new Error(`process.exit:${code ?? 0}`);
+	});
 });
 
 afterEach(() => {
 	process.argv = originalArgv;
+	vi.restoreAllMocks();
 });
 
 describe('CLI lifecycle', () => {
@@ -57,7 +75,9 @@ describe('CLI lifecycle', () => {
 
 		expect(mocks.createTunnel).toHaveBeenCalledOnce();
 		expect(mocks.connect).toHaveBeenCalledOnce();
-		expect(mocks.asyncExitHook).toHaveBeenCalledOnce();
+		expect(mocks.asyncExitHook).toHaveBeenCalledWith(expect.any(Function), {
+			wait: 15_000,
+		});
 
 		const hook: unknown = mocks.asyncExitHook.mock.calls[0]?.[0];
 		if (typeof hook !== 'function') {
@@ -68,5 +88,55 @@ describe('CLI lifecycle', () => {
 		await closeHook();
 
 		expect(mocks.close).toHaveBeenCalledOnce();
+	});
+
+	it('prints success and exits 0 after init succeeds', async () => {
+		process.argv = [
+			'node',
+			'dist/cli.js',
+			'init',
+			'--apiKey',
+			'api-key',
+			'--accountId',
+			'account-id',
+			'--zone',
+			'example.com',
+		];
+
+		await expect(import('./cli.js')).rejects.toThrow('process.exit:0');
+
+		expect(mocks.initCredentials).toHaveBeenCalledWith({
+			apiKey: 'api-key',
+			accountId: 'account-id',
+			defaultZone: 'example.com',
+		});
+		expect(mocks.consoleLog).toHaveBeenCalledWith('✅ Tunnler initialized successfully at /Users/test/.tunnler/credentials.json');
+		expect(mocks.consoleLog).not.toHaveBeenCalledWith('❌ Failed to initialize tunnler');
+		expect(mocks.readlineClose).toHaveBeenCalledOnce();
+		expect(mocks.processExit).toHaveBeenCalledWith(0);
+	});
+
+	it('prints failure and exits 1 after init fails', async () => {
+		const error = new Error('write failed');
+		mocks.initCredentials.mockRejectedValueOnce(error);
+		process.argv = [
+			'node',
+			'dist/cli.js',
+			'init',
+			'--apiKey',
+			'api-key',
+			'--accountId',
+			'account-id',
+			'--zone',
+			'example.com',
+		];
+
+		await expect(import('./cli.js')).rejects.toThrow('process.exit:1');
+
+		expect(mocks.consoleLog).toHaveBeenCalledWith('❌ Failed to initialize tunnler');
+		expect(mocks.consoleLog).not.toHaveBeenCalledWith(expect.stringContaining('Tunnler initialized successfully'));
+		expect(mocks.consoleError).toHaveBeenCalledWith(error);
+		expect(mocks.readlineClose).toHaveBeenCalledOnce();
+		expect(mocks.processExit).toHaveBeenCalledWith(1);
 	});
 });
