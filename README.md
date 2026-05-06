@@ -146,7 +146,12 @@ const tunnel = await Tunnel.createTunnel({
   subdomain: 'myapp'
 });
 
-await tunnel.connect();
+try {
+  await tunnel.connect();
+  // Keep your application running while the tunnel is active.
+} finally {
+  await tunnel.close();
+}
 ```
 
 ### Advanced Usage
@@ -169,11 +174,15 @@ const tunnel = await Tunnel.createTunnel({
   service: 'http://localhost'
 });
 
-// Connect to tunnel
-await tunnel.connect();
+try {
+  // Connect to tunnel
+  await tunnel.connect();
 
-// Later, close the tunnel
-await tunnel.close();
+  // Keep your application running while the tunnel is active.
+} finally {
+  // Always close the tunnel before your process exits.
+  await tunnel.close();
+}
 ```
 
 ### TypeScript Support
@@ -242,12 +251,16 @@ Create a new tunnel instance.
 
 **Returns:** Promise<Tunnel>
 
+Tunnler only deletes Cloudflare resources it created. If the requested subdomain DNS record or same-name Cloudflare tunnel already exists, `createTunnel()` fails instead of overwriting or reusing that resource.
+
 ### Tunnel Instance
 
 A tunnel instance has the following methods:
 
 - `connect()` - Connect to the tunnel
 - `close()` - Close the tunnel and cleanup resources
+
+When using tunnler as a module, call `close()` from your own shutdown path, such as a `finally` block or process signal handler. Automatic exit cleanup is only handled by the CLI.
 
 ## Examples
 
