@@ -12,7 +12,7 @@ A Node.js library and CLI tool for creating Cloudflare tunnels with DNS manageme
 
 ## Prerequisites
 
-- Node.js 18+ 
+- Node.js 22.12+
 - Cloudflare account with API access
 - `cloudflared` CLI tool installed and authenticated
 

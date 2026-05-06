@@ -1,6 +1,20 @@
 import {getCLOUDFLARE_ACCOUNT_ID} from '../constants.js';
 import {getClient} from './cloudflare.js';
 
+type CloudflareApiError = {
+	status?: number;
+	statusCode?: number;
+	code?: number | string;
+};
+
+const isNotFoundError = (error: unknown) => {
+	const cloudflareError = error as CloudflareApiError;
+	return cloudflareError.status === 404
+		|| cloudflareError.statusCode === 404
+		|| cloudflareError.code === 404
+		|| cloudflareError.code === 'not_found';
+};
+
 export const create = async (name: string) => {
 	const accountId = getCLOUDFLARE_ACCOUNT_ID();
 	if (!accountId) {
@@ -8,13 +22,14 @@ export const create = async (name: string) => {
 	}
 
 	const client = getClient();
-	const tunnels = await client.zeroTrust.tunnels.cloudflared.list({
+	const tunnels = client.zeroTrust.tunnels.cloudflared.list({
 		account_id: accountId,
 	});
 
-	const existingTunnel = tunnels.result.find(tunnel => tunnel.name === name && !tunnel.deleted_at);
-	if (existingTunnel) {
-		throw new Error(`Tunnel ${name} already exists`);
+	for await (const tunnel of tunnels) {
+		if (tunnel.name === name && !tunnel.deleted_at) {
+			throw new Error(`Tunnel ${name} already exists`);
+		}
 	}
 
 	const tunnel = await client.zeroTrust.tunnels.cloudflared.create({
@@ -43,9 +58,17 @@ export const destroy = async (id: string) => {
 	}
 
 	const client = getClient();
-	await client.zeroTrust.tunnels.cloudflared.delete(id, {
-		account_id: accountId,
-	});
+	try {
+		await client.zeroTrust.tunnels.cloudflared.delete(id, {
+			account_id: accountId,
+		});
+	} catch (error: unknown) {
+		if (isNotFoundError(error)) {
+			return;
+		}
+
+		throw error;
+	}
 };
 
 type AttachOptions = {

@@ -10,7 +10,7 @@ export default defineConfig({
 	dts: true, // Generate .d.ts
 	sourcemap: true,
 	clean: true,
-	target: 'node18', // Set to your minimum Node
+	target: 'node22', // Set to your minimum Node
 	splitting: false, // Usually off for Node libs
 	minify: false, // Publish readable code
 	external: ['node:*'], // Keep Node builtins external

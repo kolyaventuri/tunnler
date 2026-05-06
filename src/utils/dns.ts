@@ -8,12 +8,16 @@ export type DnsZone = {
 
 type CloudflareApiError = {
 	status?: number;
-	code?: number;
+	statusCode?: number;
+	code?: number | string;
 };
 
 const isNotFoundError = (error: unknown) => {
 	const cloudflareError = error as CloudflareApiError;
-	return cloudflareError.status === 404 || cloudflareError.code === 404;
+	return cloudflareError.status === 404
+		|| cloudflareError.statusCode === 404
+		|| cloudflareError.code === 404
+		|| cloudflareError.code === 'not_found';
 };
 
 export const resolveZone = async (name = getDEFAULT_ZONE()): Promise<DnsZone> => {
@@ -22,26 +26,29 @@ export const resolveZone = async (name = getDEFAULT_ZONE()): Promise<DnsZone> =>
 	}
 
 	const client = getClient();
-	const zones = await client.zones.list();
-	const zone = zones.result.find(zone => zone.name === name);
-	if (!zone?.id) {
-		throw new Error(`Zone ${name} not found`);
+	for await (const zone of client.zones.list()) {
+		if (zone.name === name && zone.id) {
+			return {
+				id: zone.id,
+				name,
+			};
+		}
 	}
 
-	return {
-		id: zone.id,
-		name,
-	};
+	throw new Error(`Zone ${name} not found`);
 };
 
 export const getRecords = async (zone: DnsZone) => {
 	const client = getClient();
+	const records = [];
 
-	const records = await client.dns.records.list({
+	for await (const record of client.dns.records.list({
 		zone_id: zone.id,
-	});
+	})) {
+		records.push(record);
+	}
 
-	return records.result;
+	return records;
 };
 
 type CreateRecordOptions = {

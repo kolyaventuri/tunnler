@@ -22,6 +22,13 @@ const mocks = vi.hoisted(() => ({
 	defaultZone: 'example.com',
 }));
 
+const page = <T>(items: T[], result: T[] = items) => ({
+	result,
+	async * [Symbol.asyncIterator]() {
+		yield * items;
+	},
+});
+
 vi.mock('../constants.js', () => ({
 	getDEFAULT_ZONE: () => mocks.defaultZone,
 }));
@@ -35,8 +42,27 @@ beforeEach(() => {
 	vi.clearAllMocks();
 
 	mocks.defaultZone = 'example.com';
-	mocks.client.zones.list.mockResolvedValue({
-		result: [
+	mocks.client.zones.list.mockReturnValue(page([
+		{
+			id: 'zone-1',
+			name: 'example.com',
+		},
+		{
+			id: 'zone-2',
+			name: 'custom.com',
+		},
+	]));
+	mocks.client.dns.records.list.mockReturnValue(page([]));
+	mocks.client.dns.records.create.mockResolvedValue({
+		id: 'record-1',
+	});
+	mocks.client.dns.records.delete.mockResolvedValue(undefined);
+});
+
+describe('DNS helpers', () => {
+	it('resolves the requested zone across paginated results', async () => {
+		const {resolveZone} = await import('./dns.js');
+		mocks.client.zones.list.mockReturnValueOnce(page([
 			{
 				id: 'zone-1',
 				name: 'example.com',
@@ -45,20 +71,7 @@ beforeEach(() => {
 				id: 'zone-2',
 				name: 'custom.com',
 			},
-		],
-	});
-	mocks.client.dns.records.list.mockResolvedValue({
-		result: [],
-	});
-	mocks.client.dns.records.create.mockResolvedValue({
-		id: 'record-1',
-	});
-	mocks.client.dns.records.delete.mockResolvedValue(undefined);
-});
-
-describe('DNS helpers', () => {
-	it('resolves the requested zone', async () => {
-		const {resolveZone} = await import('./dns.js');
+		], []));
 
 		await expect(resolveZone('custom.com')).resolves.toEqual({
 			id: 'zone-2',
@@ -89,21 +102,19 @@ describe('DNS helpers', () => {
 		});
 	});
 
-	it('throws instead of overwriting an existing DNS record', async () => {
+	it('throws instead of overwriting an existing DNS record across paginated results', async () => {
 		const {createRecord} = await import('./dns.js');
 		const zone = {
 			id: 'zone-1',
 			name: 'example.com',
 		};
-		mocks.client.dns.records.list.mockResolvedValueOnce({
-			result: [
-				{
-					id: 'existing-record',
-					name: 'app.example.com',
-					type: 'CNAME',
-				},
-			],
-		});
+		mocks.client.dns.records.list.mockReturnValueOnce(page([
+			{
+				id: 'existing-record',
+				name: 'app.example.com',
+				type: 'CNAME',
+			},
+		], []));
 
 		await expect(createRecord({
 			zone,
