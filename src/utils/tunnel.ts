@@ -12,17 +12,15 @@ export const create = async (name: string) => {
 		account_id: accountId,
 	});
 
-	let tunnel = tunnels.result.find(tunnel => tunnel.name === name && !tunnel.deleted_at);
-	if (tunnel?.status === 'healthy' || tunnel?.status === 'degraded') {
-		throw new Error('Tunnel already exists and is running.');
+	const existingTunnel = tunnels.result.find(tunnel => tunnel.name === name && !tunnel.deleted_at);
+	if (existingTunnel) {
+		throw new Error(`Tunnel ${name} already exists`);
 	}
 
-	if (!tunnel?.id) {
-		tunnel = await client.zeroTrust.tunnels.cloudflared.create({
-			account_id: accountId,
-			name,
-		});
-	}
+	const tunnel = await client.zeroTrust.tunnels.cloudflared.create({
+		account_id: accountId,
+		name,
+	});
 
 	if (!tunnel.id) {
 		throw new Error('Failed to create tunnel');

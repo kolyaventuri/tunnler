@@ -1,91 +1,67 @@
-import {type RecordResponse} from 'cloudflare/resources/dns.mjs';
 import {getDEFAULT_ZONE} from '../constants.js';
 import {getClient} from './cloudflare.js';
 
-const getZoneId = async () => {
-	const client = getClient();
-	const zones = await client.zones.list();
-	const zone = zones.result.find((zone: any) => zone.name === getDEFAULT_ZONE());
-	if (!zone) {
-		throw new Error(`Zone ${getDEFAULT_ZONE()} not found`);
-	}
-
-	return zone.id;
+export type DnsZone = {
+	id: string;
+	name: string;
 };
 
-export const getRecords = async (_zoneId?: string) => {
-	const zoneId = _zoneId ?? (await getZoneId());
+type CloudflareApiError = {
+	status?: number;
+	code?: number;
+};
+
+const isNotFoundError = (error: unknown) => {
+	const cloudflareError = error as CloudflareApiError;
+	return cloudflareError.status === 404 || cloudflareError.code === 404;
+};
+
+export const resolveZone = async (name = getDEFAULT_ZONE()): Promise<DnsZone> => {
+	if (!name) {
+		throw new Error('DEFAULT_ZONE is not set');
+	}
+
+	const client = getClient();
+	const zones = await client.zones.list();
+	const zone = zones.result.find(zone => zone.name === name);
+	if (!zone?.id) {
+		throw new Error(`Zone ${name} not found`);
+	}
+
+	return {
+		id: zone.id,
+		name,
+	};
+};
+
+export const getRecords = async (zone: DnsZone) => {
 	const client = getClient();
 
 	const records = await client.dns.records.list({
-		zone_id: zoneId,
+		zone_id: zone.id,
 	});
 
 	return records.result;
 };
 
-type UpsertRecordOptions = {
+type CreateRecordOptions = {
+	zone: DnsZone;
 	name: string;
 	content: string;
 };
 
-const allowedTypes = ['CNAME', 'A', 'AAAA'] satisfies Array<RecordResponse['type']>;
-
-// Map record type strings to their corresponding RecordResponse types
-type RecordTypeMap = {
-	A: RecordResponse.ARecord;
-	AAAA: RecordResponse.AAAARecord;
-	CNAME: RecordResponse.CNAMERecord;
-	MX: RecordResponse.MXRecord;
-	NS: RecordResponse.NSRecord;
-	OPENPGPKEY: RecordResponse.OpenpgpkeyRecord;
-	PTR: RecordResponse.PTRRecord;
-	TXT: RecordResponse.TXTRecord;
-	CAA: RecordResponse.CAARecord;
-	CERT: RecordResponse.CERTRecord;
-	DNSKEY: RecordResponse.DNSKEYRecord;
-	DS: RecordResponse.DSRecord;
-	HTTPS: RecordResponse.HTTPSRecord;
-	LOC: RecordResponse.LOCRecord;
-	NAPTR: RecordResponse.NAPTRRecord;
-	SMIMEA: RecordResponse.SMIMEARecord;
-	SRV: RecordResponse.SRVRecord;
-	SSHFP: RecordResponse.SSHFPRecord;
-	SVCB: RecordResponse.SVCBRecord;
-	TLSA: RecordResponse.TLSARecord;
-	URI: RecordResponse.URIRecord;
-};
-type AllowedRecord = RecordTypeMap[typeof allowedTypes[number]];
-
-const isAllowedType = (record?: RecordResponse): record is AllowedRecord => {
-	if (!record?.type) {
-		return false;
-	}
-
-	return (allowedTypes as readonly string[]).includes(record.type);
-};
-
-export const upsertRecord = async (options: UpsertRecordOptions) => {
-	const zoneId = await getZoneId();
-	const records = await getRecords(zoneId);
-	const fqdn = `${options.name}.${getDEFAULT_ZONE()}`;
-	const existingRecord = records.find((r: any) => r.name === fqdn);
+export const createRecord = async (options: CreateRecordOptions) => {
+	const records = await getRecords(options.zone);
+	const fqdn = `${options.name}.${options.zone.name}`;
+	const existingRecord = records.find(record => record.name === fqdn);
 	const client = getClient();
 
-	if (existingRecord && !isAllowedType(existingRecord)) {
-		throw new Error(`Record type ${existingRecord?.type} is not allowed`);
-	}
-
 	if (existingRecord) {
-		return client.dns.records.update(existingRecord.id, {
-			zone_id: zoneId,
-			...existingRecord,
-			content: options.content,
-		});
+		throw new Error(`DNS record ${fqdn} already exists`);
 	}
 
 	return client.dns.records.create({
-		zone_id: zoneId,
+		zone_id: options.zone.id,
 		name: options.name,
 		content: options.content,
 		ttl: 600,
@@ -94,21 +70,23 @@ export const upsertRecord = async (options: UpsertRecordOptions) => {
 	});
 };
 
-export const deleteRecord = async (id: string) => {
-	const zoneId = await getZoneId();
-	const records = await getRecords(zoneId);
-	const record = records.find((r: any) => r.id === id);
+type DeleteRecordOptions = {
+	id: string;
+	zone: DnsZone;
+};
+
+export const deleteRecord = async (options: DeleteRecordOptions) => {
 	const client = getClient();
 
-	if (!record) {
-		return;
-	}
-
 	try {
-		await client.dns.records.delete(record.id, {
-			zone_id: zoneId,
+		await client.dns.records.delete(options.id, {
+			zone_id: options.zone.id,
 		});
-	} catch {
-		/* Noop */
+	} catch (error: unknown) {
+		if (isNotFoundError(error)) {
+			return;
+		}
+
+		throw error;
 	}
 };

@@ -32,6 +32,7 @@
     "lint:ts": "tsc --noEmit",
     "lint:xo": "xo --fix",
     "lint": "pnpm lint:ts && pnpm lint:xo",
+    "test": "vitest run",
     "prepare": "husky",
     "test-tunnel": "tsx scripts/test.ts",
     "prepublishOnly": "pnpm build"
@@ -47,6 +48,7 @@
     "tsup": "^8.5.0",
     "tsx": "^4.19.2",
     "typescript": "^5.9.2",
+    "vitest": "^4.1.5",
     "xo": "^1.2.1"
   },
   "lint-staged": {
