@@ -33,7 +33,7 @@ sudo dpkg -i cloudflared-linux-amd64.deb
 ## Installation
 
 ```bash
-npm intall tunnler
+npm install tunnler
 ```
 
 ## Quick Start
@@ -79,7 +79,7 @@ tunnler init [options]
 
 **Options:**
 - `-a, --apiKey <key>` - Cloudflare API key
-- `-i, --accountId <id>` - Cloudflare account ID  
+- `-i, --accountId <id>` - Cloudflare account ID
 - `-z, --zone <zone>` - Default zone to use
 - `-h, --help` - Show help
 
@@ -128,7 +128,7 @@ tunnler --port 8080 --service http://192.168.1.100
 
 ### Basic Setup
 
-_Note:_ Init options are only required if you have _not_ set up your `~/.tunnler/credentials.json` file. Other options for loading are diretly from `process.env`, as well as a `.env` file
+_Note:_ Init options are only required if you have _not_ set up your `~/.tunnler/credentials.json` file. Other options can be loaded directly from `process.env` or a `.env` file.
 
 ```javascript
 import * as Tunnel from 'tunnler';
@@ -258,7 +258,7 @@ Tunnler only deletes Cloudflare resources it created. If the requested subdomain
 A tunnel instance has the following methods:
 
 - `connect()` - Connect to the tunnel
-- `close()` - Close the tunnel and cleanup resources
+- `close()` - Close the tunnel and clean up resources
 
 When using tunnler as a module, call `close()` from your own shutdown path, such as a `finally` block or process signal handler. Automatic exit cleanup is only handled by the CLI.
 
@@ -301,7 +301,7 @@ const frontend = await Tunnel.createTunnel({
   subdomain: 'frontend'
 });
 
-// Backend tunnel  
+// Backend tunnel
 const backend = await Tunnel.createTunnel({
   port: 8000,
   subdomain: 'api'
