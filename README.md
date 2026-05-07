@@ -12,7 +12,7 @@ A Node.js library and CLI tool for creating Cloudflare tunnels with DNS manageme
 
 ## Prerequisites
 
-- Node.js 18+ 
+- Node.js 22.12+
 - Cloudflare account with API access
 - `cloudflared` CLI tool installed and authenticated
 
@@ -33,7 +33,7 @@ sudo dpkg -i cloudflared-linux-amd64.deb
 ## Installation
 
 ```bash
-npm intall tunnler
+npm install tunnler
 ```
 
 ## Quick Start
@@ -79,7 +79,7 @@ tunnler init [options]
 
 **Options:**
 - `-a, --apiKey <key>` - Cloudflare API key
-- `-i, --accountId <id>` - Cloudflare account ID  
+- `-i, --accountId <id>` - Cloudflare account ID
 - `-z, --zone <zone>` - Default zone to use
 - `-h, --help` - Show help
 
@@ -128,7 +128,7 @@ tunnler --port 8080 --service http://192.168.1.100
 
 ### Basic Setup
 
-_Note:_ Init options are only required if you have _not_ set up your `~/.tunnler/credentials.json` file. Other options for loading are diretly from `process.env`, as well as a `.env` file
+_Note:_ Init options are only required if you have _not_ set up your `~/.tunnler/credentials.json` file. Other options can be loaded directly from `process.env` or a `.env` file.
 
 ```javascript
 import * as Tunnel from 'tunnler';
@@ -146,7 +146,12 @@ const tunnel = await Tunnel.createTunnel({
   subdomain: 'myapp'
 });
 
-await tunnel.connect();
+try {
+  await tunnel.connect();
+  // Keep your application running while the tunnel is active.
+} finally {
+  await tunnel.close();
+}
 ```
 
 ### Advanced Usage
@@ -169,11 +174,15 @@ const tunnel = await Tunnel.createTunnel({
   service: 'http://localhost'
 });
 
-// Connect to tunnel
-await tunnel.connect();
+try {
+  // Connect to tunnel
+  await tunnel.connect();
 
-// Later, close the tunnel
-await tunnel.close();
+  // Keep your application running while the tunnel is active.
+} finally {
+  // Always close the tunnel before your process exits.
+  await tunnel.close();
+}
 ```
 
 ### TypeScript Support
@@ -242,12 +251,16 @@ Create a new tunnel instance.
 
 **Returns:** Promise<Tunnel>
 
+Tunnler only deletes Cloudflare resources it created. If the requested subdomain DNS record or same-name Cloudflare tunnel already exists, `createTunnel()` fails instead of overwriting or reusing that resource.
+
 ### Tunnel Instance
 
 A tunnel instance has the following methods:
 
 - `connect()` - Connect to the tunnel
-- `close()` - Close the tunnel and cleanup resources
+- `close()` - Close the tunnel and clean up resources
+
+When using tunnler as a module, call `close()` from your own shutdown path, such as a `finally` block or process signal handler. Automatic exit cleanup is only handled by the CLI.
 
 ## Examples
 
@@ -288,7 +301,7 @@ const frontend = await Tunnel.createTunnel({
   subdomain: 'frontend'
 });
 
-// Backend tunnel  
+// Backend tunnel
 const backend = await Tunnel.createTunnel({
   port: 8000,
   subdomain: 'api'

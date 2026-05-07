@@ -1,6 +1,6 @@
 {
   "name": "tunnler",
-  "version": "0.0.3",
+  "version": "1.0.0",
   "description": "A simple tunnel for local development",
   "homepage": "https://github.com/kolyaventuri/tunnler",
   "repository": {
@@ -17,6 +17,9 @@
   "bin": {
     "tunnler": "dist/cli.js"
   },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -32,7 +35,8 @@
     "lint:ts": "tsc --noEmit",
     "lint:xo": "xo --fix",
     "lint": "pnpm lint:ts && pnpm lint:xo",
-    "prepare": "husky",
+    "test": "vitest run",
+    "prepare": "husky || exit 0",
     "test-tunnel": "tsx scripts/test.ts",
     "prepublishOnly": "pnpm build"
   },
@@ -41,12 +45,13 @@
   "license": "ISC",
   "packageManager": "pnpm@10.14.0",
   "devDependencies": {
-    "@types/node": "^24.2.1",
+    "@types/node": "^22.19.17",
     "husky": "^9.1.7",
     "lint-staged": "^16.1.5",
     "tsup": "^8.5.0",
     "tsx": "^4.19.2",
     "typescript": "^5.9.2",
+    "vitest": "^4.1.5",
     "xo": "^1.2.1"
   },
   "lint-staged": {
